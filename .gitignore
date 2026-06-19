@@ -1,0 +1,7 @@
+.idea
+logs
+.DS_Store
+*.log
+/**/target
+*.iml
+/**/.git

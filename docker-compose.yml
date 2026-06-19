@@ -1,0 +1,103 @@
+services:
+  mysql-local:
+    image: mysql:8.0
+    container_name: mysql-docker
+    environment:
+      MYSQL_ROOT_PASSWORD: admin123
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./sql/init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    networks:
+      - microservices-network
+
+  discovery:
+    build: ./discovery
+    container_name: discovery
+    ports:
+      - "8761:8761"
+    networks:
+      - microservices-network
+
+  gateway:
+    build: ./gateway
+    container_name: gateway
+    ports:
+      - "8080:8080"
+    depends_on:
+      - discovery
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+    networks:
+      - microservices-network
+
+  doctor:
+    build: ./medicos
+    container_name: doctor
+    ports:
+      - "8081:8081"
+    depends_on:
+      mysql-local:
+        condition: service_healthy
+      discovery:
+        condition: service_started
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: admin123
+    networks:
+      - microservices-network
+
+#  agenda:
+#    build: ./agenda
+#    container_name: agenda
+#    ports:
+#      - "8083:8082"
+#    depends_on:
+#      mysql-local:
+#        condition: service_healthy
+#    environment:
+#      SPRING_PROFILES_ACTIVE: docker
+#      SPRING_DATASOURCE_USERNAME: root
+#      SPRING_DATASOURCE_PASSWORD: admin123
+#    networks:
+#      - microservices-network
+
+#  auth:
+#    build: ./auth
+#    container_name: auth
+#    ports:
+#      - "8084:8080"
+#    environment:
+#      SPRING_PROFILES_ACTIVE: docker
+#    networks:
+#      - microservices-network
+#
+#  patient:
+#    build: ./pacientes
+#    container_name: patient
+#    ports:
+#      - "8082:8082"
+#    depends_on:
+#      mysql-local:
+#        condition: service_healthy
+#    environment:
+#      SPRING_PROFILES_ACTIVE: docker
+#      SPRING_DATASOURCE_USERNAME: root
+#      SPRING_DATASOURCE_PASSWORD: admin123
+#    networks:
+#      - microservices-network
+
+volumes:
+  mysql_data:
+
+networks:
+  microservices-network:
+    driver: bridge
